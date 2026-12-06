@@ -250,10 +250,13 @@
                 <label>Text<textarea id="propText" rows="4"></textarea></label>
                 <div class="row">
                   <label>Font
-                    <select id="propFont"><option value="helv">Sans (Helvetica)</option><option value="tiro">Serif (Times)</option><option value="cour">Mono (Courier)</option></select>
+                    <select id="propFont"></select>
                   </label>
                   <label>Size <input type="number" id="propSize" min="4" max="200" step="0.5"></label>
                 </div>
+                <label id="alignRow">Alignment
+                  <select id="propAlign"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select>
+                </label>
                 <div class="row">
                   <label class="inline"><input type="checkbox" id="propBold"> Bold</label>
                   <label class="inline"><input type="checkbox" id="propItalic"> Italic</label>

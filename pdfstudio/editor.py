@@ -15,32 +15,11 @@ import time
 
 import pymupdf
 
+from . import fonts
 from .pdftools import PdfToolError, _hex_to_rgb, open_pdf, save
 
 MAX_HISTORY = 25
 SESSION_TTL_SECONDS = 6 * 3600
-
-# base-14 fonts: (regular, bold, italic, bold-italic)
-FONTS = {
-    "helv": ("helv", "hebo", "heit", "hebi"),
-    "tiro": ("tiro", "tibo", "tiit", "tibi"),
-    "cour": ("cour", "cobo", "coit", "cobi"),
-}
-
-
-def _font(family: str, bold: bool, italic: bool) -> str:
-    variants = FONTS.get(family, FONTS["helv"])
-    return variants[(1 if bold else 0) + (2 if italic else 0)]
-
-
-def _family_from_name(fontname: str) -> str:
-    n = (fontname or "").lower()
-    if any(k in n for k in ("times", "serif", "roman", "georgia", "cambria", "garamond")) and "sans" not in n:
-        return "tiro"
-    if any(k in n for k in ("courier", "mono", "consol")):
-        return "cour"
-    return "helv"
-
 
 def _dir_to_rotate(direction) -> int:
     """Line writing direction (unrotated page space) -> insert_text rotate (0/90/180/270)."""
@@ -131,7 +110,7 @@ class EditSession:
                             "text": text,
                             "size": round(first["size"], 2),
                             "color": _int_to_hex(first["color"]),
-                            "font": _family_from_name(first["font"]),
+                            "font": fonts.match_pdf_font(first["font"]),
                             "bold": bool(first["flags"] & 16) or "bold" in first["font"].lower(),
                             "italic": bool(first["flags"] & 2) or "italic" in first["font"].lower(),
                         }
@@ -139,6 +118,22 @@ class EditSession:
             return lines
 
     # ---------- writing ----------
+    def _font(self, e: dict) -> dict:
+        kwargs = fonts.resolve(e.get("font", "helv"), bool(e.get("bold")), bool(e.get("italic")))
+        if fonts.is_embedded(kwargs):
+            self._embedded_font_used = True
+        return kwargs
+
+    def _save(self, d: pymupdf.Document) -> bytes:
+        """Save, shrinking any newly embedded system fonts down to the characters used."""
+        if getattr(self, "_embedded_font_used", False):
+            self._embedded_font_used = False
+            try:
+                d.subset_fonts()
+            except Exception:  # noqa: BLE001 - subsetting is only an optimisation
+                pass
+        return save(d)
+
     def apply_edits(self, edits: list[dict]) -> None:
         if not edits:
             return
@@ -173,7 +168,7 @@ class EditSession:
                     )
                 for e in items:
                     self._draw(page, e)
-            self.push(save(d))
+            self.push(self._save(d))
 
     def _draw(self, page: pymupdf.Page, e: dict) -> None:
         kind = e["type"]
@@ -181,22 +176,21 @@ class EditSession:
         if kind == "edittext":
             if not e.get("text", "").strip():
                 return  # text deleted
-            fontname = _font(e.get("font", "helv"), e.get("bold"), e.get("italic"))
+            font = self._font(e)
             page.insert_text(
                 pymupdf.Point(e["origin"]),
                 e["text"],
                 fontsize=float(e.get("size", 11)),
-                fontname=fontname,
+                **font,
                 color=_hex_to_rgb(e.get("color")),
                 rotate=_dir_to_rotate(e.get("dir", (1, 0))),
             )
         elif kind == "text":
             rect = pymupdf.Rect(e["rect"]) * derot
-            fontname = _font(e.get("font", "helv"), e.get("bold"), e.get("italic"))
             size = float(e.get("size", 12))
             kwargs = dict(
                 fontsize=size,
-                fontname=fontname,
+                **self._font(e),
                 color=_hex_to_rgb(e.get("color")),
                 rotate=page.rotation,
                 align={"left": 0, "center": 1, "right": 2}.get(e.get("align", "left"), 0),
@@ -302,29 +296,30 @@ class EditSession:
                     )
                     size = span["size"] if span else r.height * 0.8
                     color = _int_to_hex(span["color"]) if span else "#000000"
-                    fam = _family_from_name(span["font"]) if span else "helv"
-                    bold = bool(span and span["flags"] & 16)
+                    fam = fonts.match_pdf_font(span["font"]) if span else "helv"
+                    bold = bool(span and (span["flags"] & 16 or "bold" in span["font"].lower()))
+                    italic = bool(span and (span["flags"] & 2 or "italic" in span["font"].lower()))
                     origin_y = span["origin"][1] if span else r.y1 - r.height * 0.2
                     rot = _dir_to_rotate(span["line_dir"]) if span else 0
-                    todo.append((r, size, color, fam, bold, origin_y, rot))
+                    todo.append((r, size, color, fam, bold, italic, origin_y, rot))
                 for r, *_ in todo:
                     page.add_redact_annot(r, fill=False)
                 page.apply_redactions(
                     images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE
                 )
-                for r, size, color, fam, bold, origin_y, rot in todo:
+                for r, size, color, fam, bold, italic, origin_y, rot in todo:
                     if replace:
                         page.insert_text(
                             pymupdf.Point(r.x0, origin_y),
                             replace,
                             fontsize=size,
-                            fontname=_font(fam, bold, False),
+                            **self._font({"font": fam, "bold": bold, "italic": italic}),
                             color=_hex_to_rgb(color),
                             rotate=rot,
                         )
                     count += 1
             if count:
-                self.push(save(d))
+                self.push(self._save(d))
         return count
 
 
