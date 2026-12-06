@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local PDF Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+<script src="/static/editor.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Local PDF Studio</div>
+  <div class="privacy" title="The app only listens on 127.0.0.1 and loads nothing from the internet.">
+    Offline: your files never leave this computer
+  </div>
+  <button id="quitBtn" class="btn ghost">Quit &amp; wipe</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="nav">
+    <div class="nav-group">Convert</div>
+    <button data-view="word2pdf" class="active">Word to PDF</button>
+    <button data-view="pdf2word">PDF to Word</button>
+    <div class="nav-group">Edit</div>
+    <button data-view="editor">PDF editor</button>
+    <div class="nav-group">Tools</div>
+    <button data-view="merge">Merge PDFs</button>
+    <button data-view="split">Split / extract pages</button>
+    <button data-view="compress">Compress</button>
+    <button data-view="protect">Add password</button>
+    <button data-view="unlock">Remove password</button>
+    <button data-view="watermark">Watermark</button>
+    <button data-view="pagenum">Page numbers</button>
+    <button data-view="rotate">Rotate all pages</button>
+    <button data-view="pdf2img">PDF to images</button>
+    <button data-view="img2pdf">Images to PDF</button>
+  </nav>
+
+  <main id="main">
+    <!-- ======================= simple tool views ======================= -->
+    <section class="view active" data-view="word2pdf">
+      <h1>Word to PDF</h1>
+      <p class="lead">Convert .docx, .doc, .odt or .rtf files to PDF on this computer.</p>
+      <form class="tool" data-endpoint="/api/word-to-pdf" data-multi-each="file">
+        <label class="drop"><input type="file" name="file" accept=".doc,.docx,.odt,.rtf" multiple required><span>Choose or drop Word files</span></label>
+        <label>Engine
+          <select name="engine" id="engineSelect">
+            <option value="auto">Automatic</option>
+            <option value="libreoffice">LibreOffice</option>
+            <option value="msword">Microsoft Word</option>
+          </select>
+        </label>
+        <p class="hint" id="engineHint"></p>
+        <button class="btn primary">Convert to PDF</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="pdf2word">
+      <h1>PDF to Word</h1>
+      <p class="lead">Turn a PDF into an editable .docx file. Works best with text PDFs (not scans).</p>
+      <form class="tool" data-endpoint="/api/pdf-to-word" data-multi-each="file">
+        <label class="drop"><input type="file" name="file" accept=".pdf" multiple required><span>Choose or drop PDF files</span></label>
+        <label>Password (only if the PDF is locked)<input type="password" name="password" autocomplete="off"></label>
+        <button class="btn primary">Convert to Word</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="merge">
+      <h1>Merge PDFs</h1>
+      <p class="lead">Files are merged in the order shown. Drag to reorder.</p>
+      <form class="tool" data-endpoint="/api/tools/merge">
+        <label class="drop"><input type="file" name="files" accept=".pdf" multiple required data-sortable><span>Choose or drop PDF files</span></label>
+        <ol class="filelist"></ol>
+        <button class="btn primary">Merge</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="split">
+      <h1>Split / extract pages</h1>
+      <form class="tool" data-endpoint="/api/tools/split">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Page ranges <input name="ranges" placeholder="e.g. 1-3, 5, 8-  (empty = every page separately)"></label>
+        <label>Output
+          <select name="mode">
+            <option value="zip">One PDF per range (ZIP)</option>
+            <option value="extract">All selected pages in one PDF</option>
+          </select>
+        </label>
+        <button class="btn primary">Split</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="compress">
+      <h1>Compress PDF</h1>
+      <form class="tool" data-endpoint="/api/tools/compress">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Compression
+          <select name="level">
+            <option value="low">Light (best quality)</option>
+            <option value="medium" selected>Recommended</option>
+            <option value="high">Strong (smallest file)</option>
+          </select>
+        </label>
+        <button class="btn primary">Compress</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="protect">
+      <h1>Add password</h1>
+      <p class="lead">Encrypts the PDF with AES-256.</p>
+      <form class="tool" data-endpoint="/api/tools/protect">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Password <input type="password" name="password" required autocomplete="new-password"></label>
+        <button class="btn primary">Protect</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="unlock">
+      <h1>Remove password</h1>
+      <p class="lead">You need to know the current password.</p>
+      <form class="tool" data-endpoint="/api/tools/unlock">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Current password <input type="password" name="password" required autocomplete="off"></label>
+        <button class="btn primary">Unlock</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="watermark">
+      <h1>Watermark</h1>
+      <form class="tool" data-endpoint="/api/tools/watermark">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Text <input name="text" value="CONFIDENTIAL" required></label>
+        <div class="row">
+          <label>Size <input type="number" name="fontsize" value="60" min="8" max="200"></label>
+          <label>Opacity <input type="number" name="opacity" value="0.15" min="0.05" max="1" step="0.05"></label>
+          <label>Colour <input type="color" name="color" value="#ff0000"></label>
+        </div>
+        <button class="btn primary">Add watermark</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="pagenum">
+      <h1>Page numbers</h1>
+      <form class="tool" data-endpoint="/api/tools/page-numbers">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <div class="row">
+          <label>Position
+            <select name="position">
+              <option value="bottom-center">Bottom centre</option>
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+              <option value="top-center">Top centre</option>
+              <option value="top-right">Top right</option>
+              <option value="top-left">Top left</option>
+            </select>
+          </label>
+          <label>Start at <input type="number" name="start" value="1" min="0"></label>
+          <label>Format <input name="format" value="{n} / {total}"></label>
+        </div>
+        <button class="btn primary">Add numbers</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="rotate">
+      <h1>Rotate all pages</h1>
+      <p class="lead">To rotate single pages, use the PDF editor.</p>
+      <form class="tool" data-endpoint="/api/tools/rotate">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <label>Rotation
+          <select name="degrees"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° anticlockwise</option></select>
+        </label>
+        <button class="btn primary">Rotate</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="pdf2img">
+      <h1>PDF to images</h1>
+      <form class="tool" data-endpoint="/api/tools/pdf-to-images">
+        <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF</span></label>
+        <div class="row">
+          <label>Format <select name="format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
+          <label>Resolution <select name="dpi"><option value="96">96 dpi</option><option value="150" selected>150 dpi</option><option value="300">300 dpi</option></select></label>
+        </div>
+        <button class="btn primary">Convert</button>
+      </form>
+    </section>
+
+    <section class="view" data-view="img2pdf">
+      <h1>Images to PDF</h1>
+      <form class="tool" data-endpoint="/api/tools/images-to-pdf">
+        <label class="drop"><input type="file" name="files" accept="image/*" multiple required data-sortable><span>Choose or drop images</span></label>
+        <ol class="filelist"></ol>
+        <label>Page size <select name="pagesize"><option value="fit">Same as image</option><option value="a4">A4 with margins</option></select></label>
+        <button class="btn primary">Create PDF</button>
+      </form>
+    </section>
+
+    <!-- ======================= editor ======================= -->
+    <section class="view editor-view" data-view="editor">
+      <div id="editorOpen" class="editor-open">
+        <h1>PDF editor</h1>
+        <p class="lead">Edit existing text, add text, images and signatures, highlight, white-out, redact, and rearrange pages.</p>
+        <form id="editorOpenForm" class="tool">
+          <label class="drop"><input type="file" name="file" accept=".pdf" required><span>Choose or drop a PDF to edit</span></label>
+          <label>Password (only if the PDF is locked)<input type="password" name="password" autocomplete="off"></label>
+          <button class="btn primary">Open in editor</button>
+        </form>
+      </div>
+
+      <div id="editorUI" class="editor hidden">
+        <div class="ed-toolbar">
+          <div class="tool-group" id="toolButtons">
+            <button data-tool="select" class="active" title="Select, move and resize (V)">Select</button>
+            <button data-tool="edittext" title="Click existing text to change it">Edit text</button>
+            <button data-tool="text" title="Click to add a text box (T)">Add text</button>
+            <button data-tool="whiteout" title="Drag to cover content with a white box">White-out</button>
+            <button data-tool="highlight" title="Drag over text to highlight">Highlight</button>
+            <button data-tool="rect" title="Drag to draw a rectangle">Rectangle</button>
+            <button data-tool="ink" title="Freehand drawing">Draw</button>
+            <button data-tool="image" title="Insert a picture">Image</button>
+            <button data-tool="signature" title="Draw your signature and place it">Signature</button>
+            <button data-tool="redact" title="Permanently remove content (black box)">Redact</button>
+          </div>
+          <div class="tool-group">
+            <label class="inline">Colour <input type="color" id="toolColor" value="#000000"></label>
+            <label class="inline">Zoom
+              <select id="zoomSelect">
+                <option value="0.75">75%</option><option value="1">100%</option>
+                <option value="1.25" selected>125%</option><option value="1.5">150%</option><option value="2">200%</option>
+              </select>
+            </label>
+          </div>
+          <div class="tool-group right">
+            <span id="pendingInfo" class="pending"></span>
+            <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+            <button id="applyBtn" class="btn primary" title="Write pending changes into the PDF">Apply changes</button>
+            <button id="downloadBtn" class="btn">Download PDF</button>
+            <button id="closeDocBtn" class="btn ghost">Close</button>
+          </div>
+        </div>
+
+        <div class="ed-body">
+          <aside class="thumbs" id="thumbs"></aside>
+          <div class="pages" id="pages"></div>
+          <aside class="props" id="props">
+            <div id="objProps" class="panel hidden">
+              <h3>Selected item</h3>
+              <div id="textProps">
+                <label>Text<textarea id="propText" rows="4"></textarea></label>
+                <div class="row">
+                  <label>Font
+                    <select id="propFont"><option value="helv">Sans (Helvetica)</option><option value="tiro">Serif (Times)</option><option value="cour">Mono (Courier)</option></select>
+                  </label>
+                  <label>Size <input type="number" id="propSize" min="4" max="200" step="0.5"></label>
+                </div>
+                <div class="row">
+                  <label class="inline"><input type="checkbox" id="propBold"> Bold</label>
+                  <label class="inline"><input type="checkbox" id="propItalic"> Italic</label>
+                  <label class="inline">Colour <input type="color" id="propColor"></label>
+                </div>
+              </div>
+              <button id="deleteObjBtn" class="btn danger">Delete item</button>
+            </div>
+
+            <div class="panel">
+              <h3>Find &amp; replace</h3>
+              <label>Find <input id="findText"></label>
+              <label>Replace with <input id="replaceText"></label>
+              <label class="inline"><input type="checkbox" id="matchCase"> Match case</label>
+              <button id="replaceBtn" class="btn">Replace all</button>
+            </div>
+
+            <div class="panel">
+              <h3>Pages</h3>
+              <p class="hint">Use the buttons on each thumbnail to rotate, duplicate, add a blank page or delete. Drag thumbnails to reorder.</p>
+              <label>Insert another PDF after page
+                <input type="number" id="insertAfter" min="0" value="0">
+              </label>
+              <label class="drop small"><input type="file" id="insertPdfFile" accept=".pdf"><span>Choose PDF to insert</span></label>
+            </div>
+            <div class="panel hint">
+              <b>Tips</b><br>Delete key removes the selected item. Changes stay as a preview until you click <i>Apply changes</i> (downloading applies them automatically). Redact permanently erases what is underneath.
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- signature pad -->
+<dialog id="sigDialog">
+  <h3>Draw your signature</h3>
+  <canvas id="sigCanvas" width="600" height="220"></canvas>
+  <div class="row">
+    <label class="inline">Pen colour <input type="color" id="sigColor" value="#1a237e"></label>
+    <button id="sigClear" class="btn ghost" type="button">Clear</button>
+    <label class="btn ghost filebtn">Upload image instead<input type="file" id="sigUpload" accept="image/*"></label>
+    <span class="spacer"></span>
+    <button id="sigCancel" class="btn" type="button">Cancel</button>
+    <button id="sigOk" class="btn primary" type="button">Use signature</button>
+  </div>
+</dialog>
+<input type="file" id="imagePicker" accept="image/*" hidden>
+
+<div id="toast" class="toast"></div>
+<div id="busy" class="busy hidden"><div class="spinner"></div><div id="busyText">Working…</div></div>
+</body>
+</html>
