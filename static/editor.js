@@ -15,11 +15,35 @@ const ed = {
   nextId: 1,
 };
 
+// Fonts: PDF built-ins plus fonts installed on this computer (filled from /api/fonts).
 const FONT_CSS = {
   helv: 'Helvetica, Arial, "Liberation Sans", sans-serif',
   tiro: '"Times New Roman", Times, "Liberation Serif", serif',
   cour: '"Courier New", Courier, "Liberation Mono", monospace',
 };
+let defaultFont = localStorage.getItem("pdfstudio.font") || "";
+
+(async function loadFonts() {
+  const sel = $("#propFont");
+  let list = [];
+  try {
+    list = (await (await api("/api/fonts")).json()).fonts;
+  } catch { /* keep built-ins */ }
+  if (!list.length) list = Object.keys(FONT_CSS).map((id) => ({ id, name: id, css: FONT_CSS[id], system: false }));
+  const groups = { true: document.createElement("optgroup"), false: document.createElement("optgroup") };
+  groups.true.label = "Installed on this computer";
+  groups.false.label = "PDF standard fonts";
+  list.forEach((f) => {
+    FONT_CSS[f.id] = f.css;
+    const o = document.createElement("option");
+    o.value = f.id;
+    o.textContent = f.name;
+    o.style.fontFamily = f.css;
+    groups[f.system].appendChild(o);
+  });
+  [groups.true, groups.false].forEach((g) => g.children.length && sel.appendChild(g));
+  if (!FONT_CSS[defaultFont]) defaultFont = FONT_CSS.calibri ? "calibri" : "helv";
+})();
 
 // ---------------------------------------------------------------- open / close
 $("#editorOpenForm").addEventListener("submit", async (e) => {
@@ -241,6 +265,11 @@ function positionEl(el, o) {
   if (o.type === "edittext") {
     el.style.minWidth = (x1 - x0) * ed.zoom + "px";
     el.style.height = (y1 - y0) * ed.zoom + "px";
+  } else if (o.type === "text") {
+    // the box grows with its text, as it will in the PDF
+    el.style.width = (x1 - x0) * ed.zoom + "px";
+    el.style.height = "auto";
+    el.style.minHeight = (y1 - y0) * ed.zoom + "px";
   } else {
     el.style.width = (x1 - x0) * ed.zoom + "px";
     el.style.height = (y1 - y0) * ed.zoom + "px";
@@ -254,7 +283,6 @@ function styleText(el, o) {
   el.style.fontWeight = o.bold ? "bold" : "normal";
   el.style.fontStyle = o.italic ? "italic" : "normal";
   el.style.textAlign = o.align || "left";
-  if (o.type === "text") el.style.minHeight = o.size * 1.3 * ed.zoom + "px";
   if (o.type === "edittext") el.style.lineHeight = (o.rect[3] - o.rect[1]) * ed.zoom + "px";
 }
 
@@ -297,6 +325,8 @@ function select(o, rerender = true) {
     $("#propBold").checked = !!o.bold;
     $("#propItalic").checked = !!o.italic;
     $("#propColor").value = o.color;
+    $("#propAlign").value = o.align || "left";
+    $("#alignRow").classList.toggle("hidden", o.type !== "text");
   }
 }
 
@@ -321,10 +351,16 @@ function bindProp(id, key, conv = (v) => v, evt = "input") {
 }
 bindProp("#propText", "text");
 bindProp("#propFont", "font", String, "change");
+$("#propFont").addEventListener("change", (e) => {
+  // remember the choice for the next text box
+  defaultFont = e.target.value;
+  localStorage.setItem("pdfstudio.font", defaultFont);
+});
 bindProp("#propSize", "size", (v) => Math.max(4, Number(v) || 12));
 bindProp("#propBold", "bold", Boolean, "change");
 bindProp("#propItalic", "italic", Boolean, "change");
 bindProp("#propColor", "color");
+bindProp("#propAlign", "align", String, "change");
 $("#deleteObjBtn").addEventListener("click", () => ed.selected && removeObj(ed.selected));
 
 // ---------------------------------------------------------------- tools
@@ -423,7 +459,7 @@ function onPointerDown(ev) {
       ev.preventDefault();
       const size = 12;
       const o = { type: "text", page, rect: [x, y - size * 0.7, x + 220, y + size * 0.9], text: "",
-                  size, color, font: "helv", bold: false, italic: false, align: "left" };
+                  size, color, font: defaultFont, bold: false, italic: false, align: "left" };
       const el = addObj(o);
       select(o);
       $(".txt", el).focus();

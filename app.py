@@ -23,7 +23,7 @@ from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
-from pdfstudio import convert, pdftools
+from pdfstudio import convert, fonts, pdftools
 from pdfstudio.editor import SessionStore
 from pdfstudio.pdftools import PdfToolError
 
@@ -113,6 +113,11 @@ def static_files(name):
 @app.get("/api/status")
 def status():
     return jsonify(word_engines=convert.available_word_engines())
+
+
+@app.get("/api/fonts")
+def font_list():
+    return jsonify(fonts=fonts.available())
 
 
 # ---------------------------------------------------------------- conversions

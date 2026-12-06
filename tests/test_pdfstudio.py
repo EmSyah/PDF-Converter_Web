@@ -256,3 +256,61 @@ def test_http_editor_flow(client):
 def test_http_errors_are_json(client):
     r = client.post("/api/tools/merge", data={"files": (io.BytesIO(make_pdf(1)), "a.pdf")}, base_url="http://localhost")
     assert r.status_code == 400 and "at least two" in r.get_json()["error"]
+
+
+# ------------------------------------------------------------------ fonts
+from pdfstudio import fonts  # noqa: E402
+
+needs_calibri = pytest.mark.skipif(
+    "calibri" not in {f["id"] for f in fonts.available()}, reason="no Calibri/Carlito font installed"
+)
+
+
+def fonts_on_page(data: bytes, n=0) -> set[str]:
+    with pymupdf.open(stream=data) as d:
+        return {s["font"] for b in d[n].get_text("dict")["blocks"] if b["type"] == 0
+                for l in b["lines"] for s in l["spans"]}
+
+
+def test_font_matching_and_fallback():
+    assert fonts.match_pdf_font("Unknown-Font") == "helv"
+    assert fonts.match_pdf_font("ABCDEF+Courier") == "cour"
+    # a family that isn't installed falls back to the closest built-in font
+    assert fonts.resolve("comic") == {"fontname": "helv"} or "fontfile" in fonts.resolve("comic")
+    assert fonts.resolve("nope", bold=True) == {"fontname": "hebo"}
+    names = [f["id"] for f in fonts.available()]
+    assert names[-3:] == ["helv", "tiro", "cour"]
+
+
+@needs_calibri
+def test_add_text_in_calibri_is_embedded_and_subset():
+    s = SessionStore().create(make_pdf(1), "a.pdf")
+    before = len(s.data)
+    s.apply_edits([{"type": "text", "page": 0, "rect": [72, 300, 400, 320],
+                    "text": "Mohamad Shahrir Nizam Bin Mohd Salim", "size": 12, "font": "calibri", "bold": True}])
+    used = fonts_on_page(s.data)
+    assert any("calibri" in f.lower() or "carlito" in f.lower() for f in used), used
+    assert "Mohamad Shahrir Nizam" in page_text(s.data)
+    assert len(s.data) - before < 150_000  # font was subset, not embedded whole (~1.5 MB)
+
+
+@needs_calibri
+def test_edit_calibri_line_keeps_calibri():
+    path = fonts._available_system()["calibri"][0]
+    d = pymupdf.open()
+    p = d.new_page()
+    p.insert_text((72, 100), "Bin Mohd Salim", fontsize=14, fontname="Fcal", fontfile=path)
+    s = SessionStore().create(d.tobytes(), "a.pdf")
+    line = s.text_lines(0)[0]
+    assert line["font"] == "calibri"
+    s.apply_edits([dict(line, type="edittext", page=0, text="Bin Mohd Salleh")])
+    assert "Bin Mohd Salleh" in page_text(s.data)
+    assert any("calibri" in f.lower() or "carlito" in f.lower() for f in fonts_on_page(s.data))
+    # find & replace keeps the font too
+    s.find_replace("Salleh", "Salim")
+    assert any("calibri" in f.lower() or "carlito" in f.lower() for f in fonts_on_page(s.data))
+
+
+def test_fonts_endpoint(client):
+    r = client.get("/api/fonts", base_url="http://localhost")
+    assert {"helv", "tiro", "cour"} <= {f["id"] for f in r.get_json()["fonts"]}

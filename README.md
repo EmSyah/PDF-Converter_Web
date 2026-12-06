@@ -19,7 +19,8 @@ This repository has two apps:
 **PDF editor**
 - **Edit existing text**: click a line and retype it (keeps position, size, colour and font style)
 - Find & replace across the whole document
-- Add text boxes (font, size, bold/italic, colour)
+- Add text boxes (font, size, bold/italic, alignment, colour)
+- Uses the fonts installed on your computer: Calibri, Aptos, Arial, Times New Roman, Cambria, Segoe UI and more. Edited text automatically uses the same font as the original when it's installed, and fonts are embedded (subset) in the PDF so it looks the same everywhere
 - Draw or upload a **signature**, insert images
 - Highlight, white-out, rectangles, freehand drawing
 - **Redact**: permanently removes the text/images underneath (not just a black box on top)
@@ -64,6 +65,7 @@ app.py                  Flask server (localhost only) + API
 pdfstudio/convert.py    Word <-> PDF (LibreOffice / MS Word / pdf2docx)
 pdfstudio/pdftools.py   merge, split, compress, protect, watermark, ...
 pdfstudio/editor.py     in-memory editing sessions (PyMuPDF)
+pdfstudio/fonts.py      finds installed fonts (Calibri, Arial, ...) for the editor
 static/                 the web UI (plain HTML/CSS/JS, no external assets)
 tests/                  pytest suite
 main.py                 original Streamlit app (unchanged)
@@ -71,7 +73,7 @@ main.py                 original Streamlit app (unchanged)
 
 ### Limitations
 - Text editing works on real text. Scanned PDFs (images of text) can't be edited as text; use white-out + Add text.
-- Edited text uses standard fonts (Helvetica / Times / Courier) that match the original style, not the exact embedded font.
+- Edited text uses the original font only if it's installed on your computer (e.g. Calibri on Windows); otherwise the closest standard font (Helvetica / Times / Courier) is used.
 - PDF → Word layout quality depends on the PDF; complex layouts may need touch-ups.
 
 ---
