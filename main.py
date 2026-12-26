@@ -1,10 +1,10 @@
 import streamlit as st
-from pdf2docx import Converter
 import pypdf
-import os
 import re
 import io
 import zipfile
+
+from pdfstudio import convert  # each conversion gets its own temp folder, so users' files never mix
 
 # --- PAGE CONFIG ---
 st.set_page_config(page_title="Universal PDF Tool", page_icon="🔄", layout="wide")
@@ -32,21 +32,8 @@ if mode == "PDF to Word":
         if st.button("Convert to Word"):
             with st.spinner("Processing..."):
                 try:
-                    pdf_bytes = uploaded_file.read()
-                    
-                    # Temporarily save for the converter
-                    with open("temp.pdf", "wb") as f:
-                        f.write(pdf_bytes)
-                    
-                    cv = Converter("temp.pdf")
-                    cv.convert("temp.docx")
-                    cv.close()
-                    
-                    with open("temp.docx", "rb") as f:
-                        st.download_button("⬇️ Download Word", f, file_name=new_filename)
-                    
-                    os.remove("temp.pdf")
-                    os.remove("temp.docx")
+                    docx = convert.pdf_to_word(uploaded_file.getvalue())
+                    st.download_button("⬇️ Download Word", docx, file_name=new_filename)
                 except Exception as e:
                     st.error(f"Error: {e}")
 
@@ -62,17 +49,8 @@ elif mode == "Word to PDF":
         
         if st.button("Convert to PDF"):
             try:
-                from docx2pdf import convert
-                with open("t_in.docx", "wb") as f:
-                    f.write(uploaded_file.getbuffer())
-                
-                convert("t_in.docx", "t_out.pdf")
-                
-                with open("t_out.pdf", "rb") as f:
-                    st.download_button("⬇️ Download PDF", f, file_name=new_filename)
-                
-                os.remove("t_in.docx")
-                os.remove("t_out.pdf")
+                pdf = convert.word_to_pdf(uploaded_file.getvalue(), original_name)
+                st.download_button("⬇️ Download PDF", pdf, file_name=new_filename)
             except Exception:
                 st.error("This server environment (Linux) does not support Word-to-PDF conversion. Please run this tool locally on Windows/Mac.")
 

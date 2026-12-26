@@ -68,7 +68,7 @@ pdfstudio/editor.py     in-memory editing sessions (PyMuPDF)
 pdfstudio/fonts.py      finds installed fonts (Calibri, Arial, ...) for the editor
 static/                 the web UI (plain HTML/CSS/JS, no external assets)
 tests/                  pytest suite
-main.py                 original Streamlit app (unchanged)
+main.py                 Streamlit web app (uses pdfstudio/convert.py)
 ```
 
 ### Limitations

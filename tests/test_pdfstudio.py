@@ -101,6 +101,18 @@ def test_pdf_to_word():
     assert "Hello World" in text
 
 
+def test_simultaneous_conversions_do_not_mix():
+    from concurrent.futures import ThreadPoolExecutor
+    from docx import Document
+
+    names = [f"Customer{i}" for i in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda n: convert.pdf_to_word(make_pdf(1, n)), names))
+    for name, data in zip(names, results):
+        text = "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
+        assert name in text and not any(n in text for n in names if n != name)
+
+
 @pytest.mark.skipif(not convert.find_libreoffice(), reason="LibreOffice not installed")
 def test_word_to_pdf():
     from docx import Document
